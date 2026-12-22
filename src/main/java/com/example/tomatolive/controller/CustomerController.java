@@ -1,11 +1,13 @@
 package com.example.tomatolive.controller;
 
+import com.example.tomatolive.dto.CustomerRequest;
+import com.example.tomatolive.dto.CustomerResponse;
 import com.example.tomatolive.entity.Customer;
 import com.example.tomatolive.service.CustomerService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.PathVariable;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -29,5 +31,17 @@ public class CustomerController {
         public Customer getCustomerById(@PathVariable Long id) {
             return customerService.getCustomerById(id);
         }
+
+       @PostMapping
+       public ResponseEntity<CustomerResponse> registerCustomer(
+            @Valid @RequestBody CustomerRequest request) {
+
+        CustomerResponse response =
+                customerService.registerCustomer(request);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
     }
 
