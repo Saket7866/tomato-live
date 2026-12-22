@@ -1,0 +1,13 @@
+package com.example.tomatolive;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest
+class TomatoliveApplicationTests {
+
+	@Test
+	void contextLoads() {
+	}
+
+}
