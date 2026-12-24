@@ -1,10 +1,10 @@
 package com.example.tomatolive.repository;
 
-import com.example.tomatolive.entity.Customer;
+import com.example.tomatolive.entity.AppUser;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface CustomerRepository extends JpaRepository<Customer, Long> {
+import java.util.UUID;
 
+public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     boolean existsByEmail(String email);
-
 }

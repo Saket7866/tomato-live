@@ -2,7 +2,6 @@ package com.example.tomatolive.controller;
 
 import com.example.tomatolive.dto.CustomerRequest;
 import com.example.tomatolive.dto.CustomerResponse;
-import com.example.tomatolive.entity.Customer;
 import com.example.tomatolive.service.CustomerService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

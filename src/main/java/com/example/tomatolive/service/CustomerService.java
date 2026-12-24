@@ -3,55 +3,46 @@ package com.example.tomatolive.service;
 
 import com.example.tomatolive.dto.CustomerRequest;
 import com.example.tomatolive.dto.CustomerResponse;
-import com.example.tomatolive.entity.Customer;
+import com.example.tomatolive.entity.AppUser;
+import com.example.tomatolive.entity.Role;
 import com.example.tomatolive.exception.EmailAlreadyExistsException;
-import com.example.tomatolive.repository.CustomerRepository;
-import org.springframework.stereotype.Service;
+import com.example.tomatolive.repository.AppUserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.util.List;
+import org.springframework.stereotype.Service;
 
 @Service
 public class CustomerService {
-    private final CustomerRepository customerRepository;
 
+    private final AppUserRepository appUserRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public CustomerService(CustomerRepository customerRepository,
+    public CustomerService(AppUserRepository appUserRepository,
                            PasswordEncoder passwordEncoder) {
-        this.customerRepository = customerRepository;
+        this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
-    }
-    public List<Customer> getAllCustomers() {
-        return customerRepository.findAll();
-    }
-
-    public Customer getCustomerById(Long id) {
-        return customerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Customer not found"));
     }
 
     public CustomerResponse registerCustomer(CustomerRequest request) {
 
-        if (customerRepository.existsByEmail(request.getEmail())) {
+        if (appUserRepository.existsByEmail(request.getEmail())) {
             throw new EmailAlreadyExistsException("Email already registered");
         }
 
-        Customer customer = new Customer();
+        AppUser user = new AppUser();
 
-        customer.setName(request.getName());
-        customer.setEmail(request.getEmail());
-
-        customer.setPassword(
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+        user.setPasswordHash(
                 passwordEncoder.encode(request.getPassword())
         );
+        user.setRole(Role.CUSTOMER);
 
-        Customer savedCustomer = customerRepository.save(customer);
+        AppUser savedUser = appUserRepository.save(user);
 
         return new CustomerResponse(
-                savedCustomer.getId(),
-                savedCustomer.getName(),
-                savedCustomer.getEmail()
+                savedUser.getId(),
+                savedUser.getName(),
+                savedUser.getEmail()
         );
     }
 }
