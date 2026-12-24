@@ -14,6 +14,15 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 
+import com.example.tomatolive.security.JwtService;
+import com.example.tomatolive.entity.Role;
+import io.jsonwebtoken.JwtException;
+
+import java.time.Duration;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -53,6 +62,69 @@ class TomatoliveApplicationTests {
 						.content("{\"name\":\"\"}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+	}
+
+	@Test
+	void jwtTokenCanBeCreatedAndParsed() {
+
+		JwtService jwtService = new JwtService(
+				"this-is-a-test-secret-key-with-32-bytes"
+		);
+
+		UUID userId = UUID.randomUUID();
+
+		String token = jwtService.issue(
+				userId,
+				Role.CUSTOMER,
+				Duration.ofHours(12)
+		);
+
+		JwtService.AuthUser user = jwtService.parse(token);
+
+		assertEquals(userId, user.id());
+		assertEquals(Role.CUSTOMER, user.role());
+	}
+
+	@Test
+	void jwtWithDifferentSecretIsRejected() {
+
+		JwtService firstService = new JwtService(
+				"this-is-the-first-test-secret-32bytes"
+		);
+
+		JwtService secondService = new JwtService(
+				"this-is-the-second-test-secret-32bytes"
+		);
+
+		String token = firstService.issue(
+				UUID.randomUUID(),
+				Role.CUSTOMER,
+				Duration.ofHours(12)
+		);
+
+		assertThrows(
+				JwtException.class,
+				() -> secondService.parse(token)
+		);
+	}
+
+	@Test
+	void expiredJwtIsRejected() {
+
+		JwtService jwtService = new JwtService(
+				"this-is-a-test-secret-key-with-32-bytes"
+		);
+
+		String token = jwtService.issue(
+				UUID.randomUUID(),
+				Role.CUSTOMER,
+				Duration.ofMillis(-1000)
+		);
+
+		assertThrows(
+				JwtException.class,
+				() -> jwtService.parse(token)
+		);
 	}
 
 
