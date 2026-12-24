@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface RiderRepository extends JpaRepository<Rider, UUID> {
 
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("""
             UPDATE Rider r
             SET r.activeLoad = r.activeLoad + 1
@@ -21,7 +21,7 @@ public interface RiderRepository extends JpaRepository<Rider, UUID> {
     int tryAcquireSlot(@Param("id") UUID id);
 
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("""
             UPDATE Rider r
             SET r.activeLoad = r.activeLoad - 1
