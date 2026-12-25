@@ -45,4 +45,11 @@ public class ApiException extends RuntimeException {
     public static ApiException unprocessable(String code, String message) {
         return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, code, message);
     }
+    public static ApiException unauthorized(String code, String message) {
+        return new ApiException(
+                HttpStatus.UNAUTHORIZED,
+                code,
+                message
+        );
+    }
 }

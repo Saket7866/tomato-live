@@ -199,6 +199,11 @@ public class OrderService {
             OrderStatus target,
             UUID callerId
     ) {
+        if (target == OrderStatus.ACCEPTED) {
+            throw ApiException.forbidden(
+                    "Only a verified payment webhook can accept an order"
+            );
+        }
         AppUser caller = appUserRepository.findById(callerId)
                 .orElseThrow(() -> ApiException.notFound("User"));
 
@@ -208,8 +213,7 @@ public class OrderService {
         boolean allowed = switch (caller.getRole()) {
             case RESTAURANT ->
                     order.getRestaurantId().equals(callerId)
-                            && (target == OrderStatus.ACCEPTED
-                            || target == OrderStatus.READY
+                            && (target == OrderStatus.READY
                             || target == OrderStatus.CANCELLED);
 
             case RIDER ->
@@ -267,6 +271,43 @@ public class OrderService {
 
         return toResponse(order);
     }
+
+    @Transactional
+    public void processSuccessfulPayment(UUID orderId, BigDecimal amount) {
+
+        FoodOrder order = orderRepository.findForUpdate(orderId)
+                .orElseThrow(() -> ApiException.notFound("Order"));
+
+        if (order.getTotal().compareTo(amount) != 0) {
+            throw ApiException.unprocessable(
+                    "AMOUNT_MISMATCH",
+                    "Payment amount does not match order total"
+            );
+        }
+
+        // Mark payment as paid.
+        order.setPaymentStatus(PaymentStatus.PAID);
+        orderRepository.save(order);
+
+        // Record payment event in the order timeline.
+        OrderEvent paidEvent = new OrderEvent();
+        paidEvent.setOrderId(order.getId());
+        paidEvent.setType("PAID");
+        paidEvent.setAt(Instant.now());
+
+        orderEventRepository.save(paidEvent);
+
+        // A cancelled order must never become ACCEPTED.
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            return;
+        }
+
+        // Only PLACED orders automatically move to ACCEPTED.
+        if (order.getStatus() == OrderStatus.PLACED) {
+            transition(order, OrderStatus.ACCEPTED);
+        }
+    }
+
 
     private void transition(FoodOrder order, OrderStatus target) {
 
