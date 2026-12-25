@@ -2,6 +2,7 @@ package com.example.tomatolive.controller;
 
 import com.example.tomatolive.dto.EvalActorsRequest;
 import com.example.tomatolive.dto.EvalActorsResponse;
+import com.example.tomatolive.exception.ApiException;
 import com.example.tomatolive.service.EvalActorsService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +28,7 @@ public class EvalActorsController {
             @Valid @RequestBody EvalActorsRequest request) {
 
         if (!evalEnabled) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            throw ApiException.forbidden("Admin registration is not allowed");
         }
 
         return evalActorsService.createActors(request);

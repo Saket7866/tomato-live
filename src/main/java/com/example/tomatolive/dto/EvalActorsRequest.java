@@ -2,23 +2,23 @@ package com.example.tomatolive.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Max;
 
 public record EvalActorsRequest(
 
         @Min(0)
         @Max(1000)
-        int riders,
+        Integer riders,
 
         @Min(0)
         @Max(1000)
-        int restaurants,
+        Integer restaurants,
 
         @Min(0)
         @Max(1000)
-        int customers,
+        Integer customers,
 
         @NotNull
         @Valid
@@ -26,11 +26,7 @@ public record EvalActorsRequest(
 
         @JsonProperty("rider_capacity")
         @Min(1)
-        int riderCapacity
-
+        Integer riderCapacity
 ) {
-    public record Near(
-            double lat,
-            double lng
-    ) {}
+        public record Near(double lat, double lng) {}
 }

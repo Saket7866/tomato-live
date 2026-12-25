@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.security.authentication.BadCredentialsException;
 
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -22,6 +23,22 @@ public class GlobalExceptionHandler {
 
     private static final Logger log =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+
+
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ErrorResponse> handleApiException(ApiException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                ex.getStatus().value(),
+                ex.getCode(),
+                ex.getMessage(),
+                new LinkedHashMap<>()
+        );
+
+        return ResponseEntity.status(ex.getStatus()).body(error);
+    }
 
     @ExceptionHandler(EmailAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleEmailAlreadyExists(

@@ -36,13 +36,18 @@ public class EvalActorsService {
     @Transactional
     public EvalActorsResponse createActors(EvalActorsRequest request) {
 
+
+        int riderCount = request.riders() == null ? 0 : request.riders();
+        int restaurantCount = request.restaurants() == null ? 0 : request.restaurants();
+        int customerCount = request.customers() == null ? 0 : request.customers();
+        int capacity = request.riderCapacity() == null ? 2 : request.riderCapacity();
+
         List<EvalActorsResponse.RiderActor> riders = new ArrayList<>();
         List<EvalActorsResponse.BasicActor> restaurants = new ArrayList<>();
         List<EvalActorsResponse.BasicActor> customers = new ArrayList<>();
 
-        for (int i = 0; i < request.riders(); i++) {
+             for (int i = 0; i < riderCount; i++) {
             AppUser user = createUser(Role.RIDER, request.near());
-            int capacity = request.riderCapacity();
 
             Rider rider = new Rider();
             rider.setId(user.getId());
@@ -62,7 +67,7 @@ public class EvalActorsService {
             ));
         }
 
-        for (int i = 0; i < request.restaurants(); i++) {
+            for (int i = 0; i < restaurantCount; i++) {
             AppUser user = createUser(Role.RESTAURANT, request.near());
 
             String token = jwtService.issue(
@@ -76,7 +81,7 @@ public class EvalActorsService {
             ));
         }
 
-        for (int i = 0; i < request.customers(); i++) {
+            for (int i = 0; i < customerCount; i++) {
             AppUser user = createUser(Role.CUSTOMER, request.near());
 
             String token = jwtService.issue(

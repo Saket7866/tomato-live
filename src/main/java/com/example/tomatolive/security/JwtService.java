@@ -20,8 +20,9 @@ public class JwtService {
 
     private final SecretKey secretKey;
 
+
     public JwtService(
-            @Value("${JWT_SECRET:local-dev-only-change-this-secret-32bytes}")
+            @Value("${JWT_SECRET}")
             String secret
     ) {
         byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);

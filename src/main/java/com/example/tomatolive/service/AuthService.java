@@ -6,6 +6,7 @@ import com.example.tomatolive.dto.RegisterResponse;
 import com.example.tomatolive.entity.AppUser;
 import com.example.tomatolive.entity.Rider;
 import com.example.tomatolive.entity.Role;
+import com.example.tomatolive.exception.ApiException;
 import com.example.tomatolive.exception.EmailAlreadyExistsException;
 import com.example.tomatolive.repository.AppUserRepository;
 import com.example.tomatolive.repository.RiderRepository;
@@ -44,10 +45,7 @@ public class AuthService {
     public RegisterResponse register(RegisterRequest request) {
 
         if (request.getRole() == Role.ADMIN) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Admin registration is not allowed"
-            );
+            throw ApiException.notFound("Endpoint");
         }
 
         String email = request.getEmail().trim().toLowerCase();
