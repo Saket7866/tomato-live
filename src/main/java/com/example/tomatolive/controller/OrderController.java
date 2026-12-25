@@ -8,6 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.example.tomatolive.dto.OrderResponse;
+import com.example.tomatolive.dto.OrderStatusRequest;
+import jakarta.validation.Valid;
 
 import java.util.UUID;
 
@@ -44,5 +47,32 @@ public class OrderController {
                 .header("Idempotent-Replayed",
                         String.valueOf(result.replayed()))
                 .body(result.order());
+    }
+    @PostMapping("/{id}/status")
+    public ResponseEntity<OrderResponse> changeStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody OrderStatusRequest request,
+            Authentication authentication
+    ) {
+        UUID callerId = UUID.fromString(authentication.getName());
+
+        OrderResponse response = orderService.changeStatus(
+                id,
+                request.status(),
+                callerId
+        );
+
+        return ResponseEntity.ok(response);
+    }
+    @GetMapping("/{id}")
+    public ResponseEntity<OrderResponse> getOrder(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
+        UUID callerId = UUID.fromString(authentication.getName());
+
+        OrderResponse response = orderService.getOrder(id, callerId);
+
+        return ResponseEntity.ok(response);
     }
 }

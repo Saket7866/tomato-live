@@ -111,7 +111,7 @@ public class GlobalExceptionHandler {
                 "Request body contains invalid JSON",
                 new LinkedHashMap<>()
         );
-
+        log.error("JSON parsing failed", ex);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 

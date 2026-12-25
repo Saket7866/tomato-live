@@ -7,6 +7,7 @@ import com.example.tomatolive.exception.ApiException;
 import com.example.tomatolive.repository.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -20,7 +21,7 @@ import java.util.UUID;
 
 @Service
 public class OrderService {
-
+    private final RiderRepository riderRepository;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderEventRepository orderEventRepository;
@@ -34,6 +35,7 @@ public class OrderService {
             OrderEventRepository orderEventRepository,
             IdempotencyRepository idempotencyRepository,
             AppUserRepository appUserRepository,
+            RiderRepository riderRepository,
             TransactionTemplate transactionTemplate
     ) {
         this.orderRepository = orderRepository;
@@ -41,6 +43,7 @@ public class OrderService {
         this.orderEventRepository = orderEventRepository;
         this.idempotencyRepository = idempotencyRepository;
         this.appUserRepository = appUserRepository;
+        this.riderRepository = riderRepository;
         this.transactionTemplate = transactionTemplate;
     }
 
@@ -189,6 +192,130 @@ public class OrderService {
 
             return new CreateOrderResult(toResponse(original), true);
         }
+    }
+    @Transactional
+    public OrderResponse changeStatus(
+            UUID orderId,
+            OrderStatus target,
+            UUID callerId
+    ) {
+        AppUser caller = appUserRepository.findById(callerId)
+                .orElseThrow(() -> ApiException.notFound("User"));
+
+        FoodOrder order = orderRepository.findForUpdate(orderId)
+                .orElseThrow(() -> ApiException.notFound("Order"));
+
+        boolean allowed = switch (caller.getRole()) {
+            case RESTAURANT ->
+                    order.getRestaurantId().equals(callerId)
+                            && (target == OrderStatus.ACCEPTED
+                            || target == OrderStatus.READY
+                            || target == OrderStatus.CANCELLED);
+
+            case RIDER ->
+                    order.getRiderId() != null
+                            && order.getRiderId().equals(callerId)
+                            && (target == OrderStatus.PICKED_UP
+                            || target == OrderStatus.DELIVERED);
+
+            case CUSTOMER ->
+                    order.getCustomerId().equals(callerId)
+                            && target == OrderStatus.CANCELLED;
+
+            case ADMIN -> true;
+        };
+
+        if (!allowed) {
+            throw ApiException.forbidden(
+                    "You are not allowed to change this order status"
+            );
+        }
+
+        if (caller.getRole() == Role.CUSTOMER
+                && order.getStatus() == OrderStatus.READY) {
+            throw ApiException.conflict(
+                    "CANCEL_NOT_ALLOWED",
+                    "Customer cannot cancel an order once it is READY"
+            );
+        }
+
+        if (!order.getStatus().canMoveTo(target)) {
+            throw ApiException.conflict(
+                    "ILLEGAL_TRANSITION",
+                    "Cannot move order from " + order.getStatus()
+                            + " to " + target
+            );
+        }
+
+        if (target == OrderStatus.ACCEPTED
+                && order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw ApiException.conflict(
+                    "PAYMENT_REQUIRED",
+                    "Order must be paid before restaurant acceptance"
+            );
+        }
+
+        if (target == OrderStatus.PICKED_UP
+                && order.getRiderId() == null) {
+            throw ApiException.conflict(
+                    "NO_RIDER",
+                    "Order cannot be picked up without an assigned rider"
+            );
+        }
+
+        transition(order, target);
+
+        return toResponse(order);
+    }
+
+    private void transition(FoodOrder order, OrderStatus target) {
+
+        order.setStatus(target);
+        orderRepository.save(order);
+
+        OrderEvent event = new OrderEvent();
+        event.setOrderId(order.getId());
+        event.setType(target.name());
+        event.setAt(Instant.now());
+
+        orderEventRepository.save(event);
+
+        if (target == OrderStatus.DELIVERED
+                || target == OrderStatus.CANCELLED) {
+
+            if (order.getRiderId() != null) {
+                riderRepository.releaseSlot(order.getRiderId());
+            }
+        }
+
+        // TODO Part 6: Enqueue order for dispatch when status becomes READY.
+
+        // TODO Part 7: Publish realtime order status event.
+    }
+    @Transactional(readOnly = true)
+    public OrderResponse getOrder(UUID orderId, UUID callerId) {
+
+        AppUser caller = appUserRepository.findById(callerId)
+                .orElseThrow(() -> ApiException.notFound("User"));
+
+        FoodOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> ApiException.notFound("Order"));
+
+        boolean allowed = switch (caller.getRole()) {
+            case CUSTOMER -> order.getCustomerId().equals(callerId);
+            case RESTAURANT -> order.getRestaurantId().equals(callerId);
+            case RIDER -> order.getRiderId() != null
+                    && order.getRiderId().equals(callerId);
+            case ADMIN -> true;
+        };
+
+        if (!allowed) {
+            throw ApiException.forbidden(
+                    "You are not allowed to view this order"
+            );
+        }
+
+        return toResponse(order);
     }
 
     private String createRequestHash(
