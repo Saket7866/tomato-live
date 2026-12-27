@@ -46,6 +46,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/health",
                                 "/actuator/health",
+                                "/actuator/health/**",
                                 "/api/auth/**",
                                 "/api/payments/webhook",
                                 "/api/eval/**",
