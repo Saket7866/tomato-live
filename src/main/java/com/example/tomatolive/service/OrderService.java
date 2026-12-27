@@ -199,11 +199,7 @@ public class OrderService {
             OrderStatus target,
             UUID callerId
     ) {
-        if (target == OrderStatus.ACCEPTED) {
-            throw ApiException.forbidden(
-                    "Only a verified payment webhook can accept an order"
-            );
-        }
+
         AppUser caller = appUserRepository.findById(callerId)
                 .orElseThrow(() -> ApiException.notFound("User"));
 
@@ -213,7 +209,8 @@ public class OrderService {
         boolean allowed = switch (caller.getRole()) {
             case RESTAURANT ->
                     order.getRestaurantId().equals(callerId)
-                            && (target == OrderStatus.READY
+                            && (target == OrderStatus.ACCEPTED
+                            || target == OrderStatus.READY
                             || target == OrderStatus.CANCELLED);
 
             case RIDER ->
@@ -229,12 +226,29 @@ public class OrderService {
             case ADMIN -> true;
         };
 
+        // 1. Verify caller permission first
         if (!allowed) {
             throw ApiException.forbidden(
                     "You are not allowed to change this order status"
             );
         }
 
+        // 2. Repeated acceptance is harmless
+        if (target == OrderStatus.ACCEPTED
+                && order.getStatus() == OrderStatus.ACCEPTED) {
+            return toResponse(order);
+        }
+
+        // 3. Payment must be completed before acceptance
+        if (target == OrderStatus.ACCEPTED
+                && order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw ApiException.conflict(
+                    "PAYMENT_REQUIRED",
+                    "Order cannot be accepted before payment"
+            );
+        }
+
+        // 4. Customer cannot cancel after READY
         if (caller.getRole() == Role.CUSTOMER
                 && order.getStatus() == OrderStatus.READY) {
             throw ApiException.conflict(
@@ -243,6 +257,7 @@ public class OrderService {
             );
         }
 
+        // 5. Validate state transition
         if (!order.getStatus().canMoveTo(target)) {
             throw ApiException.conflict(
                     "ILLEGAL_TRANSITION",
@@ -251,14 +266,7 @@ public class OrderService {
             );
         }
 
-        if (target == OrderStatus.ACCEPTED
-                && order.getPaymentStatus() != PaymentStatus.PAID) {
-            throw ApiException.conflict(
-                    "PAYMENT_REQUIRED",
-                    "Order must be paid before restaurant acceptance"
-            );
-        }
-
+        // 6. Rider must be assigned before pickup
         if (target == OrderStatus.PICKED_UP
                 && order.getRiderId() == null) {
             throw ApiException.conflict(

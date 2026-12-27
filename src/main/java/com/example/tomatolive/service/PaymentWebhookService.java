@@ -1,4 +1,5 @@
 
+
 package com.example.tomatolive.service;
 
 import com.example.tomatolive.dto.PaymentWebhookRequest;
@@ -34,13 +35,18 @@ public class PaymentWebhookService {
         try {
             return transactionTemplate.execute(status -> {
 
-                PaymentEvent event = new PaymentEvent(
-                        request.id(),
-                        request.type()
-                );
+                // Check for an already processed webhook event.
+                if (paymentEventRepository.existsById(request.id())) {
+                    return "duplicate";
+                }
 
-                paymentEventRepository.saveAndFlush(event);
+                // Create and persist the event.
+                PaymentEvent paymentEvent =
+                        new PaymentEvent(request.id(), request.type());
 
+                paymentEventRepository.saveAndFlush(paymentEvent);
+
+                // Process successful payment events.
                 if ("payment.succeeded".equals(request.type())) {
 
                     UUID orderId = UUID.fromString(
@@ -55,11 +61,13 @@ public class PaymentWebhookService {
                     return "processed";
                 }
 
+                // Record unsupported event types without processing them.
                 return "ignored";
             });
 
         } catch (DataIntegrityViolationException ex) {
 
+            // Handle concurrent duplicate webhook requests.
             if (paymentEventRepository.existsById(request.id())) {
                 return "duplicate";
             }
